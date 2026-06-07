@@ -1,0 +1,187 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cửa Hàng Dinh Dưỡng & Thiết Bị Y Tế</title>
+    <style>
+        :root { --primary-color: #2e8b57; }
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f7f6; color: #333; }
+        header { background-color: var(--primary-color); color: white; padding: 20px; text-align: center; }
+        .container { max-width: 1000px; margin: 20px auto; padding: 0 15px; }
+        .search-bar { width: 100%; padding: 10px; font-size: 16px; margin-bottom: 20px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 5px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; }
+        .card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); text-align: center; }
+        .card img { max-width: 100%; height: 200px; object-fit: cover; border-radius: 5px; }
+        .card h3 { font-size: 18px; margin: 10px 0; }
+        .card .price { color: #e74c3c; font-weight: bold; margin-bottom: 15px; }
+        .btn { background-color: var(--primary-color); color: white; border: none; padding: 10px 15px; cursor: pointer; border-radius: 5px; font-size: 14px; transition: 0.3s; }
+        .btn:hover { background-color: #246d44; }
+        .pagination { display: flex; justify-content: center; margin-top: 30px; gap: 10px; }
+        .pagination button { padding: 8px 12px; border: 1px solid var(--primary-color); background: white; color: var(--primary-color); cursor: pointer; border-radius: 5px; }
+        .pagination button.active { background: var(--primary-color); color: white; }
+        
+        /* Modal Styles */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; }
+        .modal-content { background: white; padding: 25px; border-radius: 8px; width: 90%; max-width: 400px; text-align: center; position: relative; }
+        .close-btn { position: absolute; top: 10px; right: 15px; font-size: 24px; cursor: pointer; }
+        .form-group { text-align: left; margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .form-group input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        
+        /* QR Section */
+        #qr-section { display: none; text-align: center; margin-top: 20px; }
+        #qr-section img { max-width: 200px; margin-top: 15px; border: 2px solid var(--primary-color); padding: 5px; border-radius: 10px;}
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Hệ Thống Dinh Dưỡng & Y Tế</h1>
+    <p>Chăm sóc sức khỏe toàn diện cho gia đình bạn</p>
+</header>
+
+<div class="container">
+    <input type="text" id="searchInput" class="search-bar" placeholder="🔍 Tìm kiếm sản phẩm (vd: Sâm, Máy đo huyết áp...)" onkeyup="handleSearch()">
+    <div class="grid" id="productGrid"></div>
+    <div class="pagination" id="paginationControls"></div>
+</div>
+
+<iframe name="hidden_iframe" id="hidden_iframe" style="display:none;" onload="if(submitted) { showQR(); }"></iframe>
+
+<div class="modal" id="orderModal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal()">&times;</span>
+        <h2 id="modalTitle">Đặt Hàng</h2>
+        
+        <form id="orderForm" action="https://docs.google.com/forms/d/e/YOUR_FORM_ID/formResponse" method="POST" target="hidden_iframe" onsubmit="submitted=true;">
+            
+            <div class="form-group">
+                <label>Sản phẩm đang đặt:</label>
+                <input type="text" id="productNameInput" name="entry.111111111" readonly>
+            </div>
+            <div class="form-group">
+                <label>Họ và Tên:</label>
+                <input type="text" name="entry.222222222" required placeholder="Nhập họ tên...">
+            </div>
+            <div class="form-group">
+                <label>Số điện thoại:</label>
+                <input type="tel" name="entry.333333333" required placeholder="Nhập số điện thoại...">
+            </div>
+            <div class="form-group">
+                <label>Địa chỉ nhận hàng:</label>
+                <input type="text" name="entry.444444444" required placeholder="Nhập địa chỉ...">
+            </div>
+            
+            <button type="submit" class="btn" style="width: 100%;">Xác nhận đặt hàng</button>
+        </form>
+
+        <div id="qr-section">
+            <h3 style="color: var(--primary-color);">Đặt hàng thành công!</h3>
+            <p>Vui lòng quét mã QR dưới đây để thanh toán.</p>
+            <img src="https://upload.wikimedia.org/wikipedia/commons/d/d0/QR_code_for_mobile_English_Wikipedia.svg" alt="Mã QR Thanh Toán">
+            <p style="font-size: 12px; color: #666; margin-top: 10px;">Nội dung chuyển khoản: <b id="transferContent"></b></p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Dữ liệu 18 sản phẩm
+    const products = [
+        { id: 1, name: "Hồng Sâm Hàn Quốc Cao Cấp", price: "1.500.000đ", img: "https://via.placeholder.com/250x200?text=Sâm+Hàn+Quốc" },
+        { id: 2, name: "Yến Sào Khánh Hòa Tinh Chế", price: "2.800.000đ", img: "https://via.placeholder.com/250x200?text=Yến+Sào" },
+        { id: 3, name: "Thuốc Bổ Não Ginkgo Biloba", price: "350.000đ", img: "https://via.placeholder.com/250x200?text=Bổ+Não" },
+        { id: 4, name: "Đông Trùng Hạ Thảo", price: "1.200.000đ", img: "https://via.placeholder.com/250x200?text=Đông+Trùng" },
+        { id: 5, name: "Nấm Linh Chi Đỏ", price: "850.000đ", img: "https://via.placeholder.com/250x200?text=Nấm+Linh+Chi" },
+        { id: 6, name: "Vitamin Tổng Hợp Centrum", price: "450.000đ", img: "https://via.placeholder.com/250x200?text=Vitamin" },
+        { id: 7, name: "Dầu Cá Omega 3 Úc", price: "300.000đ", img: "https://via.placeholder.com/250x200?text=Dầu+Cá" },
+        { id: 8, name: "Sữa Non Dinh Dưỡng", price: "950.000đ", img: "https://via.placeholder.com/250x200?text=Sữa+Non" },
+        { id: 9, name: "Hạt Chia Hữu Cơ", price: "200.000đ", img: "https://via.placeholder.com/250x200?text=Hạt+Chia" },
+        { id: 10, name: "Máy Đo Huyết Áp Omron", price: "1.100.000đ", img: "https://via.placeholder.com/250x200?text=Máy+Huyết+Áp" },
+        { id: 11, name: "Máy Xông Khí Dung", price: "750.000đ", img: "https://via.placeholder.com/250x200?text=Máy+Xông" },
+        { id: 12, name: "Hộp Y Tế Cá Nhân (Sơ Cứu)", price: "150.000đ", img: "https://via.placeholder.com/250x200?text=Hộp+Y+Tế" },
+        { id: 13, name: "Nhiệt Kế Hồng Ngoại", price: "450.000đ", img: "https://via.placeholder.com/250x200?text=Nhiệt+Kế" },
+        { id: 14, name: "Máy Đo Đường Huyết", price: "600.000đ", img: "https://via.placeholder.com/250x200?text=Máy+Đường+Huyết" },
+        { id: 15, name: "Máy Tạo Oxy Mini", price: "3.500.000đ", img: "https://via.placeholder.com/250x200?text=Máy+Tạo+Oxy" },
+        { id: 16, name: "Cân Điện Tử Sức Khỏe", price: "250.000đ", img: "https://via.placeholder.com/250x200?text=Cân+Điện+Tử" },
+        { id: 17, name: "Đai Lưng Chống Cột Sống", price: "350.000đ", img: "https://via.placeholder.com/250x200?text=Đai+Lưng" },
+        { id: 18, name: "Khẩu Trang Y Tế N95", price: "50.000đ", img: "https://via.placeholder.com/250x200?text=Khẩu+Trang+N95" }
+    ];
+
+    let filteredProducts = [...products];
+    const itemsPerPage = 5;
+    let currentPage = 1;
+    let submitted = false; // Cờ kiểm tra form đã submit chưa
+
+    function renderProducts() {
+        const grid = document.getElementById("productGrid");
+        grid.innerHTML = "";
+        const start = (currentPage - 1) * itemsPerPage;
+        const end = start + itemsPerPage;
+        const currentItems = filteredProducts.slice(start, end);
+
+        if(currentItems.length === 0) {
+            grid.innerHTML = "<p style='grid-column: 1/-1; text-align:center;'>Không tìm thấy sản phẩm nào.</p>";
+            return;
+        }
+
+        currentItems.forEach(product => {
+            grid.innerHTML += `
+                <div class="card">
+                    <img src="${product.img}" alt="${product.name}">
+                    <h3>${product.name}</h3>
+                    <p class="price">${product.price}</p>
+                    <button class="btn" onclick="openModal('${product.name}')">Mua Ngay</button>
+                </div>
+            `;
+        });
+        renderPagination();
+    }
+
+    function renderPagination() {
+        const pagination = document.getElementById("paginationControls");
+        pagination.innerHTML = "";
+        const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+        
+        for (let i = 1; i <= totalPages; i++) {
+            const btn = document.createElement("button");
+            btn.innerText = i;
+            if (i === currentPage) btn.classList.add("active");
+            btn.onclick = () => { currentPage = i; renderProducts(); };
+            pagination.appendChild(btn);
+        }
+    }
+
+    function handleSearch() {
+        const query = document.getElementById("searchInput").value.toLowerCase();
+        filteredProducts = products.filter(p => p.name.toLowerCase().includes(query));
+        currentPage = 1; // Reset về trang 1
+        renderProducts();
+    }
+
+    function openModal(productName) {
+        document.getElementById("orderModal").style.display = "flex";
+        document.getElementById("productNameInput").value = productName;
+        document.getElementById("orderForm").style.display = "block";
+        document.getElementById("qr-section").style.display = "none";
+        document.getElementById("transferContent").innerText = "Mua " + productName;
+        submitted = false; // Đặt lại cờ submit
+    }
+
+    function closeModal() {
+        document.getElementById("orderModal").style.display = "none";
+        document.getElementById("orderForm").reset(); // Xóa form
+    }
+
+    function showQR() {
+        // Hàm này được gọi bởi onload của hidden iframe sau khi Google Form nhận data
+        document.getElementById("orderForm").style.display = "none";
+        document.getElementById("qr-section").style.display = "block";
+    }
+
+    // Khởi tạo hiển thị lần đầu
+    renderProducts();
+</script>
+
+</body>
+</html>
